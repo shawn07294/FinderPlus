@@ -27,25 +27,26 @@ public struct FileIconView: View {
     }
 
     public var body: some View {
-        ScrollView {
-            ZStack(alignment: .topLeading) {
-                LazyVGrid(columns: columns, spacing: 20 * viewModel.iconScale) {
-                    ForEach(viewModel.displayedItems) { item in
-                        FileIconCell(item: item, viewModel: viewModel)
-                            .background(
-                                GeometryReader { itemGeo in
-                                    Color.clear.preference(
-                                        key: ItemFramePreferenceKey.self,
-                                        value: [item.id: itemGeo.frame(in: .named("iconScrollContent"))]
-                                    )
-                                }
-                            )
+        GeometryReader { outerGeo in
+            ScrollView {
+                ZStack(alignment: .topLeading) {
+                    LazyVGrid(columns: columns, spacing: 20 * viewModel.iconScale) {
+                        ForEach(viewModel.displayedItems) { item in
+                            FileIconCell(item: item, viewModel: viewModel)
+                                .background(
+                                    GeometryReader { itemGeo in
+                                        Color.clear.preference(
+                                            key: ItemFramePreferenceKey.self,
+                                            value: [item.id: itemGeo.frame(in: .named("iconScrollContent"))]
+                                        )
+                                    }
+                                )
+                        }
                     }
-                }
-                .padding(20)
-                .onPreferenceChange(ItemFramePreferenceKey.self) { frames in
-                    itemFrames = frames
-                }
+                    .padding(20)
+                    .onPreferenceChange(ItemFramePreferenceKey.self) { frames in
+                        itemFrames = frames
+                    }
 
                 // Rubber band rectangle overlay
                 if let rect = rubberBandRect, rect.width > 2 || rect.height > 2 {
@@ -100,6 +101,15 @@ public struct FileIconView: View {
             }
         }
         .background(Color(NSColor.textBackgroundColor))
+        .onChange(of: outerGeo.size.width) { _, newWidth in
+            updateGridColumns(containerWidth: newWidth)
+        }
+        .onAppear {
+            updateGridColumns(containerWidth: outerGeo.size.width)
+        }
+        .onChange(of: viewModel.iconScale) { _, _ in
+            updateGridColumns(containerWidth: outerGeo.size.width)
+        }
         .contextMenu {
             Menu("Load All Previews") {
                 Button("entire drive (including subfolders)") {
@@ -115,6 +125,20 @@ public struct FileIconView: View {
             }
         }
         .onDrop(of: [.fileURL, .url], delegate: FolderCanvasDropDelegate(viewModel: viewModel))
+        } // end GeometryReader
+    }
+
+    /// Calculate how many columns fit in the grid based on the container width.
+    private func updateGridColumns(containerWidth: CGFloat) {
+        let padding: CGFloat = 40 // 20pt padding on each side
+        let spacing: CGFloat = 16 * viewModel.iconScale
+        let minItemWidth: CGFloat = 96 * viewModel.iconScale
+        let availableWidth = containerWidth - padding
+        guard availableWidth > 0, minItemWidth > 0 else { return }
+        let cols = max(1, Int((availableWidth + spacing) / (minItemWidth + spacing)))
+        if viewModel.gridColumnsCount != cols {
+            viewModel.gridColumnsCount = cols
+        }
     }
 }
 

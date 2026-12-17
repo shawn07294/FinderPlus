@@ -247,7 +247,10 @@ private struct MainContentKeyboardShortcutsModifier: ViewModifier {
                     viewModel.navigateToParent()
                     return .handled
                 }
-                return .ignored
+                // Plain ↑: in icon view jump one row up, in list view move one item up
+                let delta = viewModel.viewMode == .icons ? -viewModel.gridColumnsCount : -1
+                viewModel.moveSelection(by: delta)
+                return .handled
             }
             .onKeyPress(.downArrow, phases: .down) { press in
                 if press.modifiers.contains(.command) {
@@ -256,7 +259,28 @@ private struct MainContentKeyboardShortcutsModifier: ViewModifier {
                         return .handled
                     }
                 }
-                return .ignored
+                // Plain ↓: in icon view jump one row down, in list view move one item down
+                let delta = viewModel.viewMode == .icons ? viewModel.gridColumnsCount : 1
+                viewModel.moveSelection(by: delta)
+                return .handled
+            }
+            .onKeyPress(.leftArrow, phases: .down) { press in
+                if press.modifiers.contains(.command) {
+                    viewModel.goBack()
+                    return .handled
+                }
+                // Plain ←: move one item left (previous item)
+                viewModel.moveSelection(by: -1)
+                return .handled
+            }
+            .onKeyPress(.rightArrow, phases: .down) { press in
+                if press.modifiers.contains(.command) {
+                    viewModel.goForward()
+                    return .handled
+                }
+                // Plain →: move one item right (next item)
+                viewModel.moveSelection(by: 1)
+                return .handled
             }
             .onKeyPress("f", phases: .down) { press in
                 if press.modifiers.contains(.command) {

@@ -125,6 +125,9 @@ public final class ExplorerViewModel: ObservableObject {
 
     // Scaling States
     @Published public var iconScale: Double = 1.0
+
+    /// Number of columns in the icon grid view — updated by FileIconView on layout.
+    @Published public var gridColumnsCount: Int = 1
     @Published public var appScale: Double = 1.0
 
     public func increaseIconScale() {
@@ -305,6 +308,31 @@ public final class ExplorerViewModel: ObservableObject {
 
     public var selectedItems: [FileItem] {
         displayedItems.filter { selectedItemIDs.contains($0.id) }
+    }
+
+    /// Move the selection by `delta` items (+1 = down/right, -1 = up/left).
+    /// If the Quick Look preview is open, it updates to show the newly selected file.
+    public func moveSelection(by delta: Int) {
+        guard !displayedItems.isEmpty else { return }
+
+        // Find the current index based on the first selected item
+        let currentIndex: Int
+        if let firstSelected = selectedItems.first,
+           let idx = displayedItems.firstIndex(where: { $0.id == firstSelected.id }) {
+            currentIndex = idx
+        } else {
+            // Nothing selected — start from the top (↓) or bottom (↑)
+            currentIndex = delta > 0 ? -1 : displayedItems.count
+        }
+
+        let newIndex = max(0, min(displayedItems.count - 1, currentIndex + delta))
+        let newItem = displayedItems[newIndex]
+        selectedItemIDs = [newItem.id]
+
+        // If the Quick Look preview is currently showing, update it to the new file
+        if previewURL != nil, !newItem.isDirectory {
+            previewURL = newItem.url
+        }
     }
 
     private func sortItems(_ items: [FileItem]) -> [FileItem] {
